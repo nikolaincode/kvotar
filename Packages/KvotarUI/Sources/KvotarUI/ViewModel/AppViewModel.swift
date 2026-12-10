@@ -34,6 +34,8 @@ public final class AppViewModel: ObservableObject {
     /// The user-selected §1.0 display mode. Read from `settings` at startup; written by the
     /// interim context-menu picker (Step 30's settings window replaces it).
     @Published public private(set) var menuBarDisplayMode: MenuBarDisplayMode = .bothStacked
+    /// How each row is drawn: text, Pace Bars or Pace Rings (`MenuBarStyle`).
+    @Published public private(set) var menuBarStyle: MenuBarStyle = .classic
 
     /// True when *both* tools are undetected (no credentials AND no JSONL) — the popover opens to
     /// the combined welcome instead of an empty tabbed view (UI Spec Part 3 §3). Flipped false as
@@ -654,6 +656,13 @@ public final class AppViewModel: ObservableObject {
         rebuildMenuBar()
     }
 
+    /// Applies the persisted / user-picked menu-bar style and re-renders the status item.
+    public func setMenuBarStyle(_ style: MenuBarStyle) {
+        menuBarStyle = style
+        rebuildMenuBar()
+    }
+
+
     /// Whether `tool` has ever produced a successful poll — the coordinator uses this to decide
     /// between "drop to idle" (never succeeded) and "freeze last-known state" (§9.3) on a failure.
     public func hasSucceeded(_ tool: Tool) -> Bool { lastSuccessfulPollAt[tool] != nil }
@@ -1081,6 +1090,7 @@ public final class AppViewModel: ObservableObject {
     /// *can* show and never picks a phase (STEP_198); this is the other half.
     private func phasedRender(now: Date) -> MenuBarRender {
         var render = DisplayFormatter.menuBarRender(mode: menuBarDisplayMode,
+                                                    style: menuBarStyle,
                                                     claude: menuDisplay(.claude),
                                                     codex: menuDisplay(.codex))
         for (index, tool) in renderedTools.enumerated() {

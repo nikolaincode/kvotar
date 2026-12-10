@@ -5,6 +5,10 @@ the line of their change.
 
 ## Unreleased
 
+- The menu bar can draw each tool as Pace Bars or Pace Rings: the quota left against the time
+  left before its reset, plain while calm, with the time or limit beside it when not. Pick it under
+  `Menu bar display` → `Style`; Text stays the default, and `Both (stacked)` is now `Both`.
+  (Nikola Zivanovic)
 - Codex sessions that Codex has compressed (older than a week) now count in local usage; long-period
   figures can rise once after this update. A past session whose compressed file names another
   account now counts for that account, so it can leave the first account's figures.

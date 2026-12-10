@@ -1,6 +1,6 @@
 ---
-summary: The menu-bar item — the three display modes and their stored setting, the per-tool string and its shapes (steady, steady weekly slot, reminder, held), the under-60-minute runway slot, the steady weekly slot and its onset pulse, how the money glyph is drawn, the columns, the reserved width and the motion, and the amber reminder's schedule, episode and acknowledgement.
-read_when: Changing what the status item shows or how — MenuBarDisplayMode, ToolMenuBarDisplay, MenuBarRender, LongLimitReading, MenuBarWidth, MenuBarReminder, ReminderEpisode, MenuBarItemView; MenuBarSlotTone; DisplayFormatter.loadingMenuBar, toolMenuBar, staleMenuBar, menuBarRender, longLimitReading, longLimitBlockShape, weeklyOwnerShape, menuBarSlot, steadyWeeklySlot; Fmt.moneyGlyphSymbol or Fmt.compactReset; AppViewModel's reminder schedule (setMenuBarDisplayMode, syncReminderEpisodes, seedReminderEpisode, reminderEpisodesSeeded, acknowledgeReminders, the reminder clock, the weekly pulse); MenuBarController.render or reservedWidth; the menu_bar_display_mode or reminder_episode.<tool>.<limit> settings; migration v21_retire_menu_bar_modes.
+summary: The menu-bar item — the three display modes and their stored setting, the three styles (Text, Pace Bars, Pace Rings) and their stored setting, the per-tool string and its shapes (steady, steady weekly slot, reminder, held), the under-60-minute runway slot, the steady weekly slot and its onset pulse, how the money glyph is drawn, the columns, the reserved width and the motion, and the amber reminder's schedule, episode and acknowledgement.
+read_when: Changing what the status item shows or how — MenuBarDisplayMode, MenuBarStyle, MenuBarGauge, MenuBarGaugeView, DisplayFormatter.menuBarGauge, ToolMenuBarDisplay, MenuBarRender, LongLimitReading, MenuBarWidth, MenuBarReminder, ReminderEpisode, MenuBarItemView; MenuBarSlotTone; DisplayFormatter.loadingMenuBar, toolMenuBar, staleMenuBar, menuBarRender, longLimitReading, longLimitBlockShape, weeklyOwnerShape, menuBarSlot, steadyWeeklySlot; Fmt.moneyGlyphSymbol or Fmt.compactReset; AppViewModel's reminder schedule (setMenuBarDisplayMode, syncReminderEpisodes, seedReminderEpisode, reminderEpisodesSeeded, acknowledgeReminders, the reminder clock, the weekly pulse); MenuBarController.render or reservedWidth; the menu_bar_display_mode or reminder_episode.<tool>.<limit> settings; migration v21_retire_menu_bar_modes.
 ---
 
 # Menu bar
@@ -123,6 +123,57 @@ Their labels in the right-click submenu are [menu actions'](menu-actions.md#the-
   (about 8 pt of padding, still clickable), not the mark, because a tool *is* detected (Question
   2). (`MenuBarLayers`, `case 0`; tests `testCodexOnlyWithUndetectedCodexRendersNothing`,
   `testSingleToolModeWithTheOtherToolDetectedIsNotNothingDetected`)
+
+## Styles
+
+Issue [#41](https://github.com/vladamarkov/kvotar/issues/41). How each tool is drawn, separate
+from which tools are drawn. The raw value is what `settings.menu_bar_style` stores; an absent or
+unknown value reads as `classic`. The choice applies at once, is stored like the mode, and is read
+at launch after the first render. (`MenuBarStyle`; `AppViewModel.setMenuBarStyle`; `AppDelegate`:
+`onSelectStyle`, the launch read)
+
+| Style (raw value) | Label | Draws, per tool |
+|---|---|---|
+| `classic` (default) | Text | The per-tool string below |
+| `pace_bars` | Pace Bars | `CL` / `CX`, a bar of the quota left with a tick at the time left before that limit resets, and a word when not calm |
+| `pace_rings` | Pace Rings | `CL` / `CX`, two concentric rings from twelve o'clock — the outer the quota left, the thinner inner one the time left — and a word when not calm |
+
+The two gauge styles draw **the same reading as Text**, decided in one place from the text row
+(`DisplayFormatter.menuBarGauge`, carried as `ToolMenuBarDisplay.gauge` and
+`MenuBarRender.TextLine.gauge`; drawn by `Views/MenuBarGaugeView.swift`):
+
+- **The same limit.** The five-hour window, or the weekly or monthly that owns the warning: the
+  steady weekly slot draws the weekly, a held `⚠wk` / `⚠mo` shape its limit, a monthly-hero layout
+  the monthly. An urgent five-hour (a runway under an hour, At risk, Bad timing, a block) takes the
+  gauge back exactly as it takes the slot. A monthly warning beside a weekly warning stays in the
+  popover: a gauge never cycles like the reminder.
+- **The same colour.** Calm is the menu bar's own ink; amber and red come from the verdict, never
+  from the tick. `CL` / `CX` are always shown, in ordinary ink.
+- **A word whenever the row is not calm**: the runway (`~11m`) when Text shows one, otherwise the
+  reset (`↻48m`, `↻3h10m`; whole hours drop `00m`, `↻38h`). A secondary weekly that owns the gauge
+  says `wk` — with its reset once red or spent, `wk ↻3d` — but a weekly-only plan's primary does
+  not, because the week is already its main window. A monthly says `mo` before its runway or reset,
+  `mo ~4d`, `mo ↻17d`. When a weekly warning starts, only the word pulses, on the slot's schedule,
+  and never with Reduce Motion.
+- **Blocked:** a faint empty track with a red outline, the tick, and the red reset word, so an empty
+  gauge never looks calm.
+- **Paying with credits** (item 14): an ordinary track and tick, and the currency symbol with the
+  reset in the charging colour, `€ ↻38h`. It must not look blocked: the user can still work. Taking
+  the replacement back between polls restores the quota gauge (`ChargingUnderlay.gauge`). Credits
+  armed, or a held glyph: the money glyph after the word, in its own colour. When paying stops, the
+  block shows at once.
+- **No window** (a known fact): a blue outline with `——`. **No reading:** a dashed grey outline
+  with `––`; **loading** the same with `…`. **Window not started:** full, no tick. **Balance known,
+  reset unreadable:** its fill, no tick.
+- **Stale:** grey, at the level stale Text shows (the session, not the weekly), with no tick. A
+  monthly keeps its calendar reset as a grey word; a session that has ended draws no fill (the
+  dashed outline). A confirmed block stays red, with its name and no countdown.
+- **Sizes:** bars 38 × 5 pt with two tools, 44 × 6 pt with one, the fill true to length, and a
+  1.5 pt tick (2 pt with one tool) with a thin edge cut out of the bar so it reads on any menu bar.
+  Rings 18 pt with flat ends, the outer 2.5 pt wide and the inner 1.5 pt.
+- **VoiceOver** reads each tool's text-row label.
+
+(Tests `MenuBarGaugeTests`)
 
 ## The per-tool string
 
@@ -489,6 +540,8 @@ its left. Digits are tabular. (`MenuBarController.render`, `reservedWidth`; `Men
   reminders, at most five) and keeps the widest. A phase edge re-measures nothing. The weekly
   pulse is a phase too: it changes opacity, never text, and the steady form leaves it out.
   (`testThePulseLeavesTheWidthAlone`)
+- **The gauge styles reserve no extra width.** They draw no reminder headline and no slot
+  templates; the word adds width while the row is not calm, a change of state.
 - **Columns.** The steady string is drawn as three columns: the prefix, sized to the wider of
   `CL` and `CX`; the percentage, as wide as the widest of `100%` and every displayed row's
   percentage; and the slot. So in the stacked mode both rows start their percentages and their
@@ -593,10 +646,10 @@ seven-day cap is [credits'](credits-and-monthly-limits.md#dots-the-menu-bar-and-
 
 - `Packages/KvotarUI/Sources/KvotarUI/Model/`: `MenuBarDisplay.swift`, `MenuBarWidth.swift`,
   `MenuBarReminder.swift`, `ReminderEpisode.swift`; `DisplayFormatter.swift` (`loadingMenuBar`,
-  `toolMenuBar`, `staleMenuBar`, `menuBarRender`, `longLimitMenuBarScope`, `longLimitReading`,
+  `toolMenuBar`, `staleMenuBar`, `menuBarRender`, `menuBarGauge`, `gaugeWord`, `longLimitMenuBarScope`, `longLimitReading`,
   `reminderString`, `longLimitBlockShape`, `weeklyOwnerShape`, `steadyWeeklySlot`, `menuBarSlot`, `Fmt.moneyGlyphSymbol`,
   `Fmt.compactReset`).
-- `Packages/KvotarUI/Sources/KvotarUI/Views/MenuBarItemView.swift`, `Views/Theme.swift`
+- `Packages/KvotarUI/Sources/KvotarUI/Views/MenuBarItemView.swift`, `Views/MenuBarGaugeView.swift`, `Views/Theme.swift`
   (`menuBarStatus`, `money`), `Views/KvotarMarkView.swift`.
 - `Packages/KvotarUI/Sources/KvotarUI/ViewModel/AppViewModel.swift`: `setMenuBarDisplayMode`, the
   reminder schedule, `seedReminderEpisode`, `reminderEpisodesSeeded`, `acknowledgeReminders`,
@@ -607,7 +660,7 @@ seven-day cap is [credits'](credits-and-monthly-limits.md#dots-the-menu-bar-and-
 - `Packages/KvotarCore/Sources/KvotarCore/Tool.swift` (`menuBarPrefix`);
   `Packages/KvotarCore/Sources/KvotarCore/Storage/SQLiteStore+Migrations.swift`
   (`v21_retire_menu_bar_modes`).
-- Tests in `Packages/KvotarUI/Tests/KvotarUITests/`: `MenuBarRenderTests`, `MenuBarWidthTests`,
+- Tests in `Packages/KvotarUI/Tests/KvotarUITests/`: `MenuBarRenderTests`, `MenuBarGaugeTests`, `MenuBarWidthTests`,
   `MenuBarReminderTests`, `MenuBarMotionTests`, `MenuBarExhaustionAgreementTests`,
   `AppViewModelReminderScheduleTests`, `LongLimitSurfaceAgreementTests`, `WeeklySlotTests`, `DisplayFormatterTests`
   (stale bar, money symbol), `DisplayFormatterMonthlyTests`, `DisplayFormatterWindowGrainTests`
