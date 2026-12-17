@@ -5,6 +5,9 @@ the line of their change.
 
 ## Unreleased
 
+- When no row in the menu bar has a countdown, for example before any window has started, the
+  item no longer keeps an empty column for one; it takes the room back when a countdown appears.
+  (Nikola Zivanovic)
 - Opening Kvotar from Finder or Spotlight, or choosing **Open in Window**, no longer quits the app
   a couple of seconds later. A build made with Xcode 27.3 did that whenever the window's content
   came to a fraction of a point in height.
