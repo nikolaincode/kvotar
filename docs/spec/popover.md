@@ -278,6 +278,10 @@ In the content phase each tab stacks its sections in this order, with no gaps be
 - **Hug, then cap.** The body takes its natural height while it fits, and is capped at the budget
   less the tab bar's height once it does not (`PopoverViewport.bodyHeight`). Before the content
   has measured itself, or with no budget at all (previews, snapshots, tests), no frame is applied.
+- **Whole points.** The view rounds its own height up to the next whole point, top-aligned, so the
+  spare fraction falls on the card below the content. Reason: a window's frame is whole points; at
+  a fractional height the app window and its hosting view disagreed by half a point, AppKit resized
+  the window on every pass, and the app ended at launch (first seen with Xcode 27.3).
 - **The popover's budget** is the room between the menu-bar button's bottom edge and the bottom
   of the screen's visible area (which excludes the Dock), less a 16 pt margin for the arrow and
   shadow, and never below 240 pt (`PopoverViewport.availableHeight`, `bottomMargin`,
@@ -299,6 +303,7 @@ Tests: `PopoverViewportTests` (`testAvailableHeightIsTheRoomUnderTheStatusItem`,
 `testAvailableHeightNeverFallsBelowTheFloor`, `testWindowBudgetAlwaysCaps`,
 `testShortContentHugs`, `testLongContentIsCappedBelowTheTabBar`,
 `testNoTabBarSpendsTheWholeBudget` and the rest), `AppViewModelViewportTests`,
+`PopoverWholePointHeightTests`,
 `PopoverCompositionSnapshots.testWriteConstrainedViewportSnapshots` (writes images only when
 `KVOTAR_SNAPSHOT_DIR` is set).
 
@@ -677,7 +682,8 @@ tests `AppViewModelGlanceTests`, `SQLiteStoreDiscontinuityTests`)
   `Packages/KvotarUI/Sources/KvotarUI/Views/Sections/RecommendationSectionView.swift`,
   `LocalActivitySectionView.swift`.
 - Tests: `AppViewModelTests` (default tab, detection, setup), `PopoverViewportTests`,
-  `AppViewModelViewportTests`, `AppViewModelGlanceTests`, `DisplayFormatterLocalActivityTests`,
-  `DisplayFormatterLowAllowanceTests`, the recommendation tests in `DisplayFormatterTests`,
-  `ThemeContrastTests`, `AppTests/QuotaSurfacePresenterTests.swift`; env-gated
-  `PopoverCompositionSnapshots` (`KVOTAR_SNAPSHOT_DIR`).
+  `AppViewModelViewportTests`, `PopoverWholePointHeightTests`, `AppViewModelGlanceTests`,
+  `DisplayFormatterLocalActivityTests`, `DisplayFormatterLowAllowanceTests`, the recommendation
+  tests in `DisplayFormatterTests`, `ThemeContrastTests`,
+  `AppTests/QuotaSurfacePresenterTests.swift`; env-gated `PopoverCompositionSnapshots`
+  (`KVOTAR_SNAPSHOT_DIR`).
