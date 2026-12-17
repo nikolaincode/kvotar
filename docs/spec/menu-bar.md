@@ -551,10 +551,19 @@ its left. Digits are tabular. (`MenuBarController.render`, `reservedWidth`; `Men
 - **One width across the weekly slot.** On a reading whose weekly could take the slot, the slot
   column reserves the same templates on both sides of the warning — the widest five-hour
   countdown (`↻4h59m`) and the widest weekly slot (`wk50%`) — plus its own countdown, so the item
-  is one width before the warning, during it and after it, in either mode. The column stays
-  while it has a width to keep, even empty: a five-hour window with no reset shows
-  `CL 100% wk30%` and then `CL 100%` at one width. A row with no weekly under its five-hour window
-  reserves nothing extra. (`testAResetLessFiveHourKeepsTheWidthWhenTheSlotClears`)
+  is one width before the warning, during it and after it, in either mode. A row with no weekly
+  under its five-hour window reserves nothing extra.
+- **No slot on any row, no slot column** (issue [#41](https://github.com/vladamarkov/kvotar/issues/41)).
+  The column, with its reserve, is drawn while any displayed row has a slot — a countdown, a
+  runway or the weekly slot — even on a row whose own slot is empty. When no row has one (every
+  window not started, first thing in the morning) the empty column goes and the item narrows; it
+  returns, at its reserved width, when a countdown appears. So the width changes only when a slot
+  appears or disappears, never as a countdown runs or crosses an hour: `CL 100% wk30%` →
+  `CL 100%` narrows on its own or beside a peer with no countdown, and keeps its width beside one
+  that has a countdown. The reminder phases are still measured (below), so a monthly reminder
+  keeps its room. (`MenuBarLayers.anySlot`, `MenuBarLineView.slotColumnShown`; tests
+  `testAResetLessFiveHourDropsTheSlotColumnWhenTheWeeklySlotClears`,
+  `testACountdownBringsTheSlotColumnBackAtItsReservedWidth`)
   (`DisplayFormatter.weeklySlotReserve`, `menuBarSlot`; `ToolMenuBarDisplay.timeSlotReserve`;
   test `testTheItemKeepsOneWidthAcrossTheWeeklySlot`)
   (`MenuBarWidth.phaseRenders`, `steadyForm`; tests `testTheReservedWidthIsIdenticalAcrossAPhaseEdge`,
