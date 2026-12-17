@@ -356,10 +356,10 @@ public final class AppViewModel: ObservableObject {
         // applies to the popover, so a falsified not-started claim reads `——` on both surfaces.
         // The poll time is this apply's own stamp on a recording poll, else the last one's.
         let polledAt = recordsPoll ? now : lastSuccessfulPollAt[tool]
-        let menuSnapshot = tool == .claude && DisplayFormatter.notStartedWithdrawn(
+        let withdrawn = tool == .claude && DisplayFormatter.notStartedWithdrawn(
             snapshot: snapshot, polledAt: polledAt,
             lastActivityAt: localAttribution?.lastActivityAt)
-            ? snapshot.withdrawingPrimaryWindow() : snapshot
+        let menuSnapshot = withdrawn ? snapshot.withdrawingPrimaryWindow() : snapshot
         // §1.6 money glyph — the hysteresis-settled value from StateEngine (display-only, REV-29).
         // D-113 (STEP_172): no local-activity argument — the bar's runway slot reads the same
         // exhaustion decision the popover verdict does, so a quiet JSONL cannot hide it.
@@ -368,9 +368,12 @@ public final class AppViewModel: ObservableObject {
         // (`LastRender.live`), so the two surfaces cannot name different limits.
         let decision = DisplayFormatter.displayDecision(state: state, snapshot: menuSnapshot,
                                                         forecast: forecast, now: now)
+        // The withdrawal goes to the gauge too: Text reads `——` either way, but a gauge must not
+        // draw a disproved claim as a window known to be missing.
         let menu = DisplayFormatter.toolMenuBar(tool: tool, state: state, snapshot: menuSnapshot,
                                                 forecast: forecast,
-                                                glyph: moneyGlyph, decision: decision, now: now)
+                                                glyph: moneyGlyph, decision: decision,
+                                                windowWithdrawn: withdrawn, now: now)
         if let monthlyAttribution { lastMonthlyAttribution[tool] = monthlyAttribution }
         // Assigned unconditionally, nil included (STEP_69): the grain now also expresses windowed
         // Codex's window-confidence fork, so a confirmed-window render must *clear* the hold —
@@ -1098,7 +1101,12 @@ public final class AppViewModel: ObservableObject {
                let until = weeklyPulseUntil(tool), until > now {
                 render = render.pulsing(until: until, on: index)
             }
-            guard let episode = schedulingEpisode(tool),
+            // The gauge styles show no reminder phase. A gauge already draws the limit that owns
+            // the warning, and a phase would only hide a weekly word's pulse for its seven seconds
+            // and fade the whole item at both edges. The episode runs on regardless
+            // (`syncReminderEpisodes`), so switching back to Text resumes it where it stands.
+            guard !render.drawsGauges,
+                  let episode = schedulingEpisode(tool),
                   let count = menuDisplay(tool)?.reminders.count,
                   let phase = MenuBarReminder.phase(episode: episode, now: now,
                                                     reminderCount: count) else { continue }

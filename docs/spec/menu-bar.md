@@ -142,19 +142,28 @@ The two gauge styles draw **the same reading as Text**, decided in one place fro
 (`DisplayFormatter.menuBarGauge`, carried as `ToolMenuBarDisplay.gauge` and
 `MenuBarRender.TextLine.gauge`; drawn by `Views/MenuBarGaugeView.swift`):
 
-- **The same limit.** The five-hour window, or the weekly or monthly that owns the warning: the
-  steady weekly slot draws the weekly, a held `⚠wk` / `⚠mo` shape its limit, a monthly-hero layout
-  the monthly. An urgent five-hour (a runway under an hour, At risk, Bad timing, a block) takes the
-  gauge back exactly as it takes the slot. A monthly warning beside a weekly warning stays in the
-  popover: a gauge never cycles like the reminder.
+- **The same limit.** The five-hour window, or the weekly or monthly that owns the warning
+  (`DisplayDecision.owner`): the steady weekly slot draws the weekly, a held `⚠wk` / `⚠mo` shape
+  its limit, a monthly-hero layout the monthly, and a monthly that owns the warning over a
+  five-hour window — the one Text names in its reminder, `⚠mo 37%` — its balance against its month
+  with `mo`, never the five-hour reading and its reset. An urgent five-hour (a runway under an
+  hour, At risk, Bad timing, a block) takes the gauge back exactly as it takes the slot.
+- **No reminder phase.** A gauge already draws the limit that owns the warning, so the gauge
+  styles skip the reminder that takes a Text row for seven seconds: no faded swap, and a weekly
+  word pulses from its start. A second warning (a monthly beside the weekly that owns the slot)
+  stays in the popover. The reminder episode runs on underneath, so switching back to Text shows
+  what it owes at that moment (`AppViewModel.phasedRender`).
 - **The same colour.** Calm is the menu bar's own ink; amber and red come from the verdict, never
   from the tick. `CL` / `CX` are always shown, in ordinary ink.
 - **A word whenever the row is not calm**: the runway (`~11m`) when Text shows one, otherwise the
-  reset (`↻48m`, `↻3h10m`; whole hours drop `00m`, `↻38h`). A secondary weekly that owns the gauge
-  says `wk` — with its reset once red or spent, `wk ↻3d` — but a weekly-only plan's primary does
-  not, because the week is already its main window. A monthly says `mo` before its runway or reset,
-  `mo ~4d`, `mo ↻17d`. When a weekly warning starts, only the word pulses, on the slot's schedule,
-  and never with Reduce Motion.
+  reset. To save width, a reset two hours or more away is said to the nearest whole hour —
+  `↻25h17m` is `↻25h`, `↻25h48m` is `↻26h` — while a shorter one keeps its minutes (`↻1h17m`,
+  `↻48m`) and days stay days (`↻3d`); runways, limit names and currency symbols are never rounded,
+  and Text and the popover keep the minutes (`DisplayFormatter.gaugeWord`). A secondary weekly
+  that owns the gauge says `wk` — with its reset once red or spent, `wk ↻3d` — but a weekly-only
+  plan's primary does not, because the week is already its main window. A monthly says `mo`,
+  before its runway or reset on a monthly-hero layout, `mo ~4d`, `mo ↻17d`. When a weekly warning
+  starts, only the word pulses, on the slot's schedule, and never with Reduce Motion.
 - **Blocked:** a faint empty track with a red outline, the tick, and the red reset word, so an empty
   gauge never looks calm.
 - **Paying with credits** (item 14): an ordinary track and tick, and the currency symbol with the
@@ -163,8 +172,11 @@ The two gauge styles draw **the same reading as Text**, decided in one place fro
   armed, or a held glyph: the money glyph after the word, in its own colour. When paying stops, the
   block shows at once.
 - **No window** (a known fact): a blue outline with `——`. **No reading:** a dashed grey outline
-  with `––`; **loading** the same with `…`. **Window not started:** full, no tick. **Balance known,
-  reset unreadable:** its fill, no tick.
+  with `––`; **loading** the same with `…`. **Window not started:** full, no tick. **Unknown
+  window** — a not-started claim that newer local activity has withdrawn (D-26), where Text reads
+  `——` as for no window: the dashed grey outline with `––`, never the blue one, because the window
+  is not known to be missing (`toolMenuBar(windowWithdrawn:)`). **Balance known, reset
+  unreadable:** its fill, no tick.
 - **Stale:** grey, at the level stale Text shows (the session, not the weekly), with no tick. A
   monthly keeps its calendar reset as a grey word; a session that has ended draws no fill (the
   dashed outline). A confirmed block stays red, with its name and no countdown.

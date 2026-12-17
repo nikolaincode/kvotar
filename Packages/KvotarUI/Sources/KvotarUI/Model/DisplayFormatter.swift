@@ -64,17 +64,23 @@ public enum DisplayFormatter {
     /// parameter is gone. The §1.3 runway slot no longer asks whether tokens are flowing locally;
     /// it reads the popover's own exhaustion decision — see `menuBarSlot`.)* Carries the same
     /// reading as numbers for the gauge styles (`menuBarGauge`).
+    ///
+    /// `windowWithdrawn`: `snapshot` is a not-started window whose claim newer local activity has
+    /// withdrawn (`notStartedWithdrawn`, `QuotaSnapshot.withdrawingPrimaryWindow`). Text reads `——`
+    /// either way; the gauge draws it as unknown rather than as a window known to be missing.
     public static func toolMenuBar(tool: Tool, state: AppState, snapshot: QuotaSnapshot?,
                                    forecast: Forecast?,
                                    glyph: MoneyGlyph = .none,
                                    decision: DisplayDecision? = nil,
+                                   windowWithdrawn: Bool = false,
                                    now: Date = Date()) -> ToolMenuBarDisplay {
         let decision = decision ?? displayDecision(state: state, snapshot: snapshot,
                                                    forecast: forecast, now: now)
         let display = quotaMenuBar(tool: tool, state: state, snapshot: snapshot,
                                    forecast: forecast, glyph: glyph, decision: decision, now: now)
         let gauge = menuBarGauge(display: display, snapshot: snapshot, decision: decision,
-                                 blocked: state.isHardBlock, stale: false, now: now)
+                                 blocked: state.isHardBlock, stale: false,
+                                 windowUnknown: windowWithdrawn, now: now)
         var charged = chargingMenuBar(display.with(gauge: gauge), tool: tool, snapshot: snapshot,
                                       now: now)
         guard charged.chargingUnderlay != nil else { return charged }
@@ -3392,29 +3398,34 @@ extension DisplayFormatter {
     /// so the two cannot disagree: the same limit, the same tier colour, and a word for every row
     /// that is not calm.
     ///
-    /// - **Which limit:** the one the text shows. A held `⚠wk` / `⚠mo` shape draws that limit,
-    ///   the steady weekly slot draws the weekly, a monthly-hero layout the monthly, and everything
-    ///   else the five-hour window — or a weekly-only plan's primary, which is already its week.
-    /// - **The word:** the runway (`~11m`) when the text shows one, otherwise the reset
-    ///   (`↻48m`, `↻3h10m`; whole hours drop `00m`, `↻38h`). A secondary weekly that owns the gauge
-    ///   says `wk` — with its reset once it is red or spent — and a monthly `mo` before its runway
-    ///   or reset. Calm rows carry none.
+    /// - **Which limit:** the one that owns the warning, as the text shows it. A held `⚠wk` /
+    ///   `⚠mo` shape draws that limit, the steady weekly slot draws the weekly, a monthly that owns
+    ///   the warning (`DisplayDecision.owner`) the monthly — which Text names in its reminder — a
+    ///   monthly-hero layout the monthly, and everything else the five-hour window, or a
+    ///   weekly-only plan's primary, which is already its week.
+    /// - **The word:** the runway (`~11m`) when the text shows one, otherwise the reset (`↻48m`,
+    ///   `↻1h17m`; two hours or more to the nearest hour, `↻3h`, `↻38h` — `gaugeWord`). A
+    ///   secondary weekly that owns the gauge says `wk` — with its reset once it is red or spent —
+    ///   and a monthly `mo`, before its runway or reset once it has one to say. Calm rows carry none.
     /// - **Frames:** a confirmed block draws a faint empty track with a red outline; a known
-    ///   missing window a blue outline with `——`; no reading or loading a dashed grey outline.
+    ///   missing window a blue outline with `——`; no reading, loading or an unknown window (a
+    ///   not-started claim withdrawn, `windowUnknown`) a dashed grey outline.
     /// - **Stale:** grey, at the level the stale text shows, with no time mark, because a cached
     ///   countdown would lie. A monthly keeps its calendar reset as a grey word; a confirmed
     ///   block stays red.
     static func menuBarGauge(display d: ToolMenuBarDisplay, snapshot: QuotaSnapshot?,
                              decision: DisplayDecision?, blocked: Bool, stale: Bool,
-                             now: Date) -> MenuBarGauge {
+                             windowUnknown: Bool = false, now: Date) -> MenuBarGauge {
         switch d.percentText {
         case "…":
             return MenuBarGauge(left: nil, timeLeft: nil, tone: .stale, frame: .noReading, word: "…")
         case "––":
             return MenuBarGauge(left: nil, timeLeft: nil, tone: .stale, frame: .noReading, word: "––")
         case "——":
-            // Live, the missing window is a known fact; stale, it is a session that has ended.
-            return stale
+            // Live, the missing window is a known fact. Stale, it is a session that has ended;
+            // withdrawn, a not-started claim that newer local activity has disproved. Neither is
+            // known to be missing, so both draw as no reading, never the blue outline.
+            return stale || windowUnknown
                 ? MenuBarGauge(left: nil, timeLeft: nil, tone: .stale, frame: .noReading, word: "––")
                 : MenuBarGauge(left: nil, timeLeft: nil, tone: .calm, frame: .noWindow, word: "——")
         default:
@@ -3456,6 +3467,24 @@ extension DisplayFormatter {
                                 tone: tone, frame: blocked ? .blocked : .plain, word: word)
         }
 
+        // A monthly that owns the warning over a five-hour window: its balance against its
+        // month, `mo`. Text names it in its reminder (`⚠mo 37%`) over the five-hour string; drawn
+        // here, the five-hour fill with its own reset in amber (`↻2h44m`) would say the warning
+        // clears in a few hours. Live only: stale, the gauge follows the stale text's level.
+        if !stale, let owner = decision?.owner, owner.longLimit == .monthly {
+            let monthlyOwner: (LongLimitAssessment, MenuBarGauge.Tone)?
+            switch owner {
+            case .amber(let monthly): monthlyOwner = (monthly, .ahead)
+            case .red(let monthly):   monthlyOwner = (monthly, .critical)
+            case .fiveHour, .block:   monthlyOwner = nil
+            }
+            if let (monthly, ownerTone) = monthlyOwner {
+                return MenuBarGauge(left: monthly.remainingPct / 100,
+                                    timeLeft: gaugeTimeLeft(monthly), tone: ownerTone,
+                                    word: longLimitMenuBarScope(.monthly))
+            }
+        }
+
         // The five-hour window, or a weekly-only plan's primary.
         guard let snapshot, let used = snapshot.primaryUsedPct else {
             return MenuBarGauge(left: nil, timeLeft: nil, tone: .stale, frame: .noReading, word: "––")
@@ -3479,14 +3508,21 @@ extension DisplayFormatter {
         }
     }
 
-    /// A slot string as the gauge says it: the runway without its `◔`, and a whole-hour countdown
-    /// without its trailing `00m` — `↻38h00m` is `↻38h`, `↻3h10m` stays.
+    /// A slot string as the gauge says it: the runway without its `◔`, a whole-hour time without
+    /// its trailing `00m`, and a reset two hours or more away **to the nearest whole hour**, to save
+    /// width — `↻25h17m` is `↻25h`, `↻25h48m` is `↻26h`, `↻38h00m` is `↻38h`. Under two hours
+    /// the minutes stay (`↻1h17m`, `↻48m`), days stay days (`↻3d`), and a runway (`~2h10m`), a
+    /// limit's name or a currency symbol is never rounded. Text and the popover keep the minutes.
     static func gaugeWord(_ slot: String) -> String {
         var word = slot.replacingOccurrences(of: "◔", with: "")
         if word.hasSuffix("h00m"), word.dropLast(4).last?.isNumber == true {
             word.removeLast(3)
         }
-        return word
+        let time = word.dropFirst().dropLast().split(separator: "h",
+                                                     omittingEmptySubsequences: false)
+        guard word.hasPrefix("↻"), word.hasSuffix("m"), time.count == 2,
+              let hours = Int(time[0]), let minutes = Int(time[1]), hours >= 2 else { return word }
+        return "↻\(minutes >= 30 ? hours + 1 : hours)h"
     }
 
     /// The fraction of a long limit's period still to run before it resets.
