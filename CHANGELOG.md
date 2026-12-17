@@ -9,6 +9,10 @@ the line of their change.
   left before its reset, plain while calm, with the time or limit beside it when not. Pick it under
   `Menu bar display` → `Style`; Text stays the default, and `Both (stacked)` is now `Both`.
   (Nikola Zivanovic)
+- Opening Kvotar from Finder or Spotlight, or choosing **Open in Window**, no longer quits the app
+  a couple of seconds later. A build made with Xcode 27.3 did that whenever the window's content
+  came to a fraction of a point in height.
+  (Nikola Zivanovic)
 - Codex sessions that Codex has compressed (older than a week) now count in local usage; long-period
   figures can rise once after this update. A past session whose compressed file names another
   account now counts for that account, so it can leave the first account's figures.
